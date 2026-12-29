@@ -5,7 +5,19 @@ import FiestaBoardAppState
 @main struct FiestaBoardApp: App {
     private let connectionPersistence = ConnectionPersistence(
         directory: AppPersistence.directory.appendingPathComponent("FiestaBoard/Servers", isDirectory: true))
-    var body: some Scene { WindowGroup { DraftScene(persistence: connectionPersistence) } }
+    var body: some Scene {
+        WindowGroup {
+            #if DEBUG
+            if let kind = ParityFixtureView.Kind.fromLaunchArguments() {
+                ParityFixtureView(kind: kind)
+            } else {
+                DraftScene(persistence: connectionPersistence)
+            }
+            #else
+            DraftScene(persistence: connectionPersistence)
+            #endif
+        }
+    }
 }
 
 /// UI tests use real services with isolated storage. Release ignores the test environment.
@@ -65,7 +77,7 @@ struct DraftScene: View {
         _connection = StateObject(wrappedValue: ConnectionModel(
             store: store, catalog: persistence.catalog, discovery: BonjourServerDiscovery(),
             preferences: AppPersistence.preferences, serviceFactory: {
-                let service = LiveFiestaBoardService(deployment: $0, vault: KeychainSessionVault())
+                let service = LiveFiestaBoardService(deployment: $0, vault: KeychainSessionVault(), clientMetadata: .init(deviceName: UIDevice.current.name))
                 StatusReaderRegistry.shared.register(service)
                 return service
             }))

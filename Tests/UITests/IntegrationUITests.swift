@@ -1,13 +1,13 @@
 import XCTest
 
 /// Wave-2 integration checks (iOS-E2 editor × iOS-R2 shell), against the mock fixture
-/// (`FIXTURE_PORT=<port> python3 Tests/UITests/fixture_server.py`) or the in-app demo service.
+/// (the native in-process loopback fixture) or the in-app demo service.
 /// No real server, no hardware. Screenshots go to SHOT_DIR when set (always attached too).
 @MainActor final class IntegrationUITests: XCTestCase {
     override func setUp() { super.setUp(); continueAfterFailure = false }
     override func tearDown() { XCUIDevice.shared.orientation = .portrait; super.tearDown() }
 
-    private var port: String { ProcessInfo.processInfo.environment["FIXTURE_PORT"] ?? "18442" }
+    private var port: String { String(FixtureHTTPServer.shared.port) }
     private var device: String { UIDevice.current.userInterfaceIdiom == .pad ? "ipadair11m4" : "iphone17promax" }
 
     // MARK: B29 on iPad: the sidebar gives way to the editor and comes back
@@ -224,11 +224,7 @@ import XCTest
     /// Connect and sign in to the fixture's `/board-<scenario>-<id>/` prefix. The local-HTTP
     /// switch tap is retried (iOS-R2: on iPad the first tap can land while the keyboard leaves).
     private func connectToFixture(_ app: XCUIApplication, scenario: String) throws {
-        var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/ready")!); request.timeoutInterval = 3
-        let semaphore = DispatchSemaphore(value: 0); var ready = false
-        URLSession.shared.dataTask(with: request) { _, response, _ in ready = (response as? HTTPURLResponse)?.statusCode == 200; semaphore.signal() }.resume()
-        semaphore.wait()
-        try requireReadyFixture(ready, port: port)
+        try requireReadyFixture(port: port)
         app.launchArguments = []; app.launch()
         let alias = "board-" + scenario + "-" + UUID().uuidString.prefix(8).lowercased()
         let address = app.textFields["connectionAddress"]

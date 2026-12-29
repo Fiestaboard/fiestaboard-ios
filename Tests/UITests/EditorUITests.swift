@@ -229,20 +229,16 @@ import XCTest
         XCTAssertTrue(pageCard(app, named: "Typing test").waitForExistence(timeout: 5))
     }
 
-    // MARK: Against the fixture server (`FIXTURE_PORT=18442 python3 Tests/UITests/fixture_server.py`)
+    // MARK: Against the fixture server (native in-process loopback)
 
-    private var fixturePort: Int { Int(ProcessInfo.processInfo.environment["FIXTURE_PORT"] ?? "") ?? 18442 }
+    private var fixturePort: Int { Int(FixtureHTTPServer.shared.port) }
     private func reveal(_ element: XCUIElement, _ app: XCUIApplication) {
         for _ in 0..<8 { if element.exists && element.isHittable { break }; app.swipeUp() }
         for _ in 0..<8 { if element.exists && element.isHittable { break }; app.swipeDown() }
     }
     /// Connect and sign in to the mock fixture's `/board-<scenario>-<id>/` prefix (iOS-R1 hook).
     private func connectToFixture(_ app: XCUIApplication, scenario: String) throws {
-        var request = URLRequest(url: URL(string: "http://127.0.0.1:\(fixturePort)/ready")!); request.timeoutInterval = 3
-        let semaphore = DispatchSemaphore(value: 0); var ready = false
-        URLSession.shared.dataTask(with: request) { _, response, _ in ready = (response as? HTTPURLResponse)?.statusCode == 200; semaphore.signal() }.resume()
-        semaphore.wait()
-        try requireReadyFixture(ready, port: String(fixturePort))
+        try requireReadyFixture(port: String(fixturePort))
         app.launchArguments = []; app.launch()
         let alias = "board-" + scenario + "-" + UUID().uuidString.prefix(8).lowercased()
         let address = app.textFields["connectionAddress"]

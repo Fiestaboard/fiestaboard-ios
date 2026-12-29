@@ -1,7 +1,9 @@
 {
   "ui-a": [
     "BoardVisualsUITests",
-    "LaunchUITests"
+    "LaunchUITests",
+    "ParityFoundationUITests",
+    "BoardViewportUITests"
   ],
   "ui-b": [
     "EditorUITests/testAlignAndWrapFollowCaretRow",

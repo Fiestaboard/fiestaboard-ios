@@ -2,13 +2,13 @@ import XCTest
 
 /// iOS-F1 (PLAN B21, B22, B23, B32): the formula editor, the Variables / Colors / Formatting
 /// pickers and Draw on board, against the mock fixture's `/board-<scenario>-<n>/` prefix
-/// (`fixture_catalog.py`, `fixture_render.py`): no real server, no hardware. Screenshots are
+/// (`FixtureRouter.swift`, `FixtureRenderRoutes.swift`): no real server, no hardware. Screenshots are
 /// attached and, with `SHOT_DIR` (`TEST_RUNNER_SHOT_DIR`), written as `F1-*-<device>-mockfixture.png`.
 @MainActor final class FormulaUITests: XCTestCase {
     override func setUp() { super.setUp(); continueAfterFailure = false }
 
     private var device: String { UIDevice.current.userInterfaceIdiom == .pad ? "ipadair11m4" : "iphone17promax" }
-    private var fixturePort: Int { Int(ProcessInfo.processInfo.environment["FIXTURE_PORT"] ?? "") ?? 18442 }
+    private var fixturePort: Int { Int(FixtureHTTPServer.shared.port) }
 
     // MARK: Helpers
 
@@ -44,11 +44,7 @@ import XCTest
 
     /// Sign in to the fixture's board prefix and open "Good Morning" in the document editor.
     private func openGoodMorning(scenario: String = "manual") throws -> (XCUIApplication, XCUIElement) {
-        var request = URLRequest(url: URL(string: "http://127.0.0.1:\(fixturePort)/ready")!); request.timeoutInterval = 3
-        let semaphore = DispatchSemaphore(value: 0); var ready = false
-        URLSession.shared.dataTask(with: request) { _, response, _ in ready = (response as? HTTPURLResponse)?.statusCode == 200; semaphore.signal() }.resume()
-        semaphore.wait()
-        try requireReadyFixture(ready, port: String(fixturePort))
+        try requireReadyFixture(port: String(fixturePort))
         let app = isolatedApplication()
         app.launchArguments = []; app.launch()
         let alias = "board-" + scenario + "-" + UUID().uuidString.prefix(8).lowercased()
@@ -156,7 +152,7 @@ import XCTest
         expression.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12))
         element(app, "formulaFunction_IF").tap()
         XCTAssertTrue(waitFor(3) { (expression.value as? String) == "IF(\n  \n)" }, "\(expression.value ?? "")")
-        element(app, "formulaTabs").buttons["Variables"].tap()
+        try selectFixtureSegment("Variables", in: app.segmentedControls["formulaTabs"])
         let search = app.textFields["variableSearch"]
         XCTAssertTrue(search.waitForExistence(timeout: 3))
         search.tap(); search.typeText("temp")

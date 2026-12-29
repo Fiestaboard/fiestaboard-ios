@@ -2,13 +2,12 @@ import XCTest
 
 /// Home "now showing" + the shared renderer, against the loopback fixture's
 /// `/board-<scenario>-<n>/` prefix family (mock content, never a real server).
-/// Start with: FIXTURE_PORT=<port> python3 Tests/UITests/fixture_server.py and
-/// pass the same port as TEST_RUNNER_FIXTURE_PORT (default 18442). Screenshots go
+/// Uses the native in-process loopback fixture. Screenshots go
 /// to TEST_RUNNER_SHOT_DIR when set (always as attachments too).
 final class BoardVisualsUITests: XCTestCase {
     override func setUp() { super.setUp(); continueAfterFailure = false }
 
-    private var port: String { ProcessInfo.processInfo.environment["FIXTURE_PORT"] ?? "18442" }
+    private var port: String { String(FixtureHTTPServer.shared.port) }
     private var device: String { UIDevice.current.userInterfaceIdiom == .pad ? "ipadair11m4" : "iphone17promax" }
 
     /// B8 (+B33 hierarchy): the status row for every delivered scenario.
@@ -305,12 +304,7 @@ final class BoardVisualsUITests: XCTestCase {
     }
 
     @MainActor private func choose(_ display: String, in app: XCUIApplication) {
-        let picker = app.descendants(matching: .any)["homeDisplayPicker"]
-        XCTAssertTrue(picker.waitForExistence(timeout: 5))
-        picker.tap()
-        let item = app.buttons[display].firstMatch
-        XCTAssertTrue(item.waitForExistence(timeout: 5), app.debugDescription)
-        item.tap()
+        selectFixtureDisplay(display, in: app)
     }
 
     @MainActor private func enableChanges(_ app: XCUIApplication) {
@@ -374,10 +368,6 @@ final class BoardVisualsUITests: XCTestCase {
     }
 
     @MainActor private func requireFixture() async throws {
-        var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/ready")!)
-        request.timeoutInterval = 3
-        let (data, response) = try await URLSession.shared.data(for: request)
-        XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
-        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("native-onboarding"))
+        try requireReadyFixture(port: port)
     }
 }
